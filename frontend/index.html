@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Javis</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&family=Oxanium:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/hud.css?v=desk3" />
+  </head>
+  <body>
+    <div class="void" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="rail">
+      <div class="ident">
+        <span class="wordmark">Javis</span>
+        <span class="sub" id="sysline">SYS.01 · desk console</span>
+      </div>
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="pills">
+        <span class="pill" id="brain-pill">brain · —</span>
+        <span class="pill" id="ear-pill">ear · —</span>
+        <span class="pill" id="voice-pill">voice · —</span>
+        <span class="pill" id="mic-pill">mic · —</span>
+        <button type="button" class="pill btn-fac" id="fac-toggle">Faculties</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <aside class="panel panel-you" id="panel-you">
+        <p class="kicker">Heard</p>
+        <p class="copy" id="heard">Awaiting designation.</p>
+      </aside>
+
+      <section class="core-wrap">
+        <canvas id="core" aria-hidden="true"></canvas>
+        <button id="core-btn" class="core-hit" type="button" aria-label="Hold to speak"></button>
+        <p class="phase" id="phase">BOOT</p>
+        <p class="message" id="message">Initialising faculties…</p>
+      </section>
+
+      <aside class="panel panel-him is-empty" id="panel-him">
+        <p class="kicker">Javis</p>
+        <p class="copy" id="reply"></p>
+      </aside>
+    </main>
+
+    <section class="tasks is-empty" id="tasks">
+      <p class="kicker">Desk</p>
+      <ul id="task-list"></ul>
+    </section>
+
+    <footer class="dock">
+      <form id="ask" autocomplete="off">
+        <label class="sr" for="line">Address Javis</label>
+        <span class="caret" aria-hidden="true"></span>
+        <input id="line" name="line" type="text" placeholder="Address Javis, or hold space and speak" maxlength="500" />
+        <button type="submit">Send</button>
+      </form>
+      <p class="keys">
+        <kbd>Space</kbd> hold to speak
+        <kbd>Esc</kbd> stand by
+        <kbd>,</kbd> faculties
+      </p>
+    </footer>
+
+    <aside id="faculties" class="faculties" hidden>
+      <header>
+        <p class="kicker">Faculties</p>
+        <button type="button" id="fac-close" class="ghost">Close</button>
+      </header>
+      <section>
+        <p class="kicker">Account</p>
+        <p class="copy small" id="auth-line">Checking Grok CLI…</p>
+      </section>
+      <section>
+        <p class="kicker">Brain</p>
+        <ul class="choice" id="brain-list"></ul>
+        <form id="add-brain" class="stack">
+          <label>Preset
+            <select id="preset">
+              <option value="openai">OpenAI</option>
+              <option value="groq">Groq</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="ollama">Ollama (local)</option>
+              <option value="custom">Custom OpenAI-compatible</option>
+            </select>
+          </label>
+          <label>Label <input id="prov-label" type="text" placeholder="Workshop Ollama" /></label>
+          <label>Base URL <input id="prov-url" type="url" placeholder="https://api.openai.com/v1" /></label>
+          <label>Model <input id="prov-model" type="text" placeholder="gpt-4o-mini" /></label>
+          <label>API key <input id="prov-key" type="password" autocomplete="off" /></label>
+          <button type="submit">Add / update API</button>
+        </form>
+      </section>
+      <section>
+        <p class="kicker">Voice</p>
+        <p class="note">Alan is local and clear. Leo / Rex are cloud and slower. Use Alan while we tune the ear.</p>
+        <ul class="choice" id="voice-list"></ul>
+        <button type="button" class="ghost" id="voice-preview">Preview voice</button>
+      </section>
+    </aside>
+
+    <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <script type="module" src="/static/js/core.js?v=desk3"></script>
+    <script type="module" src="/static/js/hud.js?v=desk3"></script>
+  </body>
+</html>
