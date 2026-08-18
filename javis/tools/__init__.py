@@ -1,1 +1,1 @@
-# Desk tools: find files, play music, open paths.
+# Desk tools: files, music, windows, volume, brightness, and other Hyprland ops.

@@ -12,6 +12,7 @@ def stream_openai(
     model: str,
     messages: list[dict[str, str]],
     on_delta: Callable[[str], None],
+    temperature: float = 0.7,
 ) -> str:
     from openai import OpenAI
 
@@ -21,7 +22,7 @@ def stream_openai(
             model=model,
             messages=messages,
             stream=True,
-            temperature=0.7,
+            temperature=temperature,
         )
         out: list[str] = []
         for chunk in stream:

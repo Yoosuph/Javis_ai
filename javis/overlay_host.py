@@ -28,8 +28,8 @@ except ValueError:
 from gi.repository import Gdk, GLib, Gtk, GtkLayerShell, WebKit2
 
 SIZE = 520
-PANEL_W = 400
-PANEL_H = 460
+PANEL_W = 420
+PANEL_H = 280
 CX = SIZE / 2
 CY = SIZE / 2
 NS = "javis-orb"
@@ -100,10 +100,15 @@ class OrbView(Gtk.DrawingArea):
         self.speak_pulse = 0.0
         self.voice = 0.0
         self.voice_speech = False
+        self.cast = 0.0
+        self.cast_level = 0.0
         self.ring_phase = [random.random() * math.pi * 2 for _ in range(RING_N)]
         self.free = [_spawn_free() for _ in range(46)]
         self.connect("draw", self._draw)
         GLib.timeout_add(16, self._frame)
+
+    def set_cast(self, on: bool) -> None:
+        self.cast = 1.0 if on else 0.0
 
     def set_state(self, state: str) -> None:
         if state in {"standby", "booting"}:
@@ -148,6 +153,7 @@ class OrbView(Gtk.DrawingArea):
             self.target = 0.18 + self.speak_pulse * 0.72 + 0.05 * math.sin(self.t * 0.02)
         self.level += (self.target - self.level) * 0.18
         self.hue += (self.target_hue - self.hue) * 0.05
+        self.cast_level += (self.cast - self.cast_level) * 0.08
 
     def _frame(self) -> bool:
         self._update_level()
@@ -272,8 +278,57 @@ class OrbView(Gtk.DrawingArea):
         cr.arc(CX, CY, 6 + lv * 5, 0, math.pi * 2)
         cr.fill()
 
+        if self.cast_level > 0.02:
+            beam = cairo.LinearGradient(CX + 40, CY, SIZE, CY)
+            a = 0.22 * self.cast_level
+            beam.add_color_stop_rgba(0, 47 / 255, 184 / 255, 230 / 255, a)
+            beam.add_color_stop_rgba(1, 47 / 255, 184 / 255, 230 / 255, 0)
+            cr.set_source(beam)
+            cr.set_line_width(10 + lv * 8)
+            cr.move_to(CX + 36, CY)
+            cr.line_to(SIZE, CY)
+            cr.stroke()
+
         self.t += 16
         return False
+
+
+def _estimate_panel(card: dict) -> tuple[int, int]:
+    kind = str((card or {}).get("type") or "")
+    data = (card or {}).get("data") or {}
+    if kind == "chart":
+        n = len(data.get("labels") or data.get("values") or [])
+        w = 520 if n < 6 else min(760, 400 + n * 38)
+        h = 400 if str(data.get("chart") or "") in {"pie", "donut", "radar"} else 380
+        return w, h
+    if kind == "code":
+        n = str(data.get("code") or "").count("\n") + 3
+        return 540, min(740, 150 + n * 22)
+    if kind == "board":
+        extra = 0
+        n = 0
+        for st in data.get("strokes") or []:
+            k = str(st.get("k") if isinstance(st, dict) else "p")
+            if k == "chart":
+                extra += 230
+            elif k == "gauge":
+                extra += 140
+            elif k == "flow":
+                extra += 70
+            elif k == "table":
+                extra += 36 + 26 * len((st or {}).get("rows") or [])
+            else:
+                n += 1
+        return min(640, 480 + (40 if extra else 0)), min(820, 140 + n * 34 + extra)
+    if kind == "weather":
+        return 400, 320
+    if kind == "math":
+        return 480, min(680, 180 + 32 * len(data.get("steps") or []))
+    if kind == "list":
+        return 400, min(680, 140 + 28 * len(data.get("items") or []))
+    if kind == "table":
+        return 520, min(700, 160 + 28 * len(data.get("rows") or []))
+    return 420, 280
 
 
 class InfoPanel(Gtk.Window):
@@ -282,10 +337,13 @@ class InfoPanel(Gtk.Window):
         self._ready = False
         self._visible = False
         self._shown = None
+        self._pw = PANEL_W
+        self._ph = PANEL_H
+        self._side = "right"
         self.set_title("Javis Panel")
         self.set_app_paintable(True)
         self.set_decorated(False)
-        self.set_resizable(False)
+        self.set_resizable(True)
         self.set_accept_focus(False)
         self.set_focus_on_map(False)
         self.set_skip_taskbar_hint(True)
@@ -312,6 +370,7 @@ class InfoPanel(Gtk.Window):
         settings = view.get_settings()
         settings.set_enable_developer_extras(False)
         view.connect("load-changed", self._loaded)
+        view.connect("notify::title", self._on_title)
         view.load_uri(url)
         self.view = view
         self.add(view)
@@ -328,29 +387,89 @@ class InfoPanel(Gtk.Window):
         if event == WebKit2.LoadEvent.FINISHED:
             self._ready = True
 
+    def _on_title(self, view, _pspec=None) -> None:
+        title = view.get_title() or ""
+        if not title.startswith("javis-size:"):
+            return
+        try:
+            part = title.split(":", 1)[1]
+            w_s, h_s = part.split(",", 1)
+            w, h = int(float(w_s)), int(float(h_s))
+        except (ValueError, IndexError):
+            return
+        GLib.idle_add(self.resize_to, w, h)
+
+    def resize_to(self, w: int, h: int) -> bool:
+        mon = _focused_monitor() or {}
+        mw, mh = int(mon.get("width") or 1920), int(mon.get("height") or 1080)
+        w = max(280, min(int(w), mw - 36))
+        h = max(220, min(int(h), mh - 36))
+        if self._pw == w and self._ph == h:
+            return False
+        self._pw, self._ph = w, h
+        self.set_default_size(w, h)
+        self.set_size_request(w, h)
+        self.resize(w, h)
+        if self._visible:
+            self._place()
+        return False
+
     def _place(self) -> None:
         mon = _focused_monitor()
         if not mon:
             return
         mw, mh = int(mon.get("width") or 1920), int(mon.get("height") or 1080)
         orb_left = max(0, (mw - SIZE) // 2)
-        left = orb_left + SIZE + 18
-        if left + PANEL_W > mw - 16:
-            left = max(16, orb_left - PANEL_W - 18)
-        top = max(0, (mh - PANEL_H) // 2)
+        orb_top = max(0, (mh - SIZE) // 2)
+        room_right = mw - (orb_left + SIZE) - 12
+        room_left = orb_left - 12
+        if room_right >= min(self._pw - 80, 300) or room_right >= room_left:
+            left = orb_left + SIZE - 128
+            if left + self._pw > mw - 12:
+                left = max(12, mw - self._pw - 12)
+            self._side = "right"
+        else:
+            left = orb_left - self._pw + 128
+            if left < 12:
+                left = 12
+            self._side = "left"
+        top = orb_top + SIZE // 2 - self._ph // 2
+        top = max(12, min(top, mh - self._ph - 12))
         GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, left)
         GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, top)
 
     def show_card(self, card: dict) -> None:
         key = json.dumps(card, sort_keys=True)
+        self.resize_to(*_estimate_panel(card))
         self._place()
         if not self._visible:
             self.show_all()
             self._visible = True
         if self._ready and key != self._shown:
             payload = json.dumps(card)
-            self.view.run_javascript(f"Jarvis.showCard({payload})", None, None, None)
+            side = json.dumps(self._side)
+            self.view.run_javascript(
+                f"Jarvis.setOrigin({side}); Jarvis.showCard({payload}); (window.__javisNeed||'')",
+                None,
+                self._got_need,
+                None,
+            )
             self._shown = key
+
+    def _got_need(self, view, result, _data=None) -> None:
+        try:
+            js = view.run_javascript_finish(result)
+            value = js.get_js_value() if js is not None else None
+            text = value.to_string() if value is not None else ""
+        except Exception:
+            return
+        if not text or "," not in text:
+            return
+        try:
+            w_s, h_s = text.split(",", 1)
+            GLib.idle_add(self.resize_to, int(float(w_s)), int(float(h_s)))
+        except ValueError:
+            return
 
     def hide_card(self) -> None:
         if self._ready and self._shown is not None:
@@ -398,7 +517,7 @@ class OrbHost(Gtk.Window):
 
         self.orb = OrbView()
         self.add(self.orb)
-        panel_url = self._health.rsplit("/", 1)[0].replace("/api", "") + "/panel"
+        panel_url = self._health.rsplit("/", 1)[0].replace("/api", "") + "/panel?v=viz4"
         self.panel = InfoPanel(panel_url)
 
         self.connect("draw", self._clear)
@@ -474,8 +593,10 @@ class OrbHost(Gtk.Window):
             )
             if keep and isinstance(card, dict):
                 self.panel.show_card(card)
-            else:
-                self.panel.hide_card()
+                self.orb.set_cast(True)
+                return True
+            self.panel.hide_card()
+            self.orb.set_cast(False)
             return state in {"listening", "thinking", "speaking"}
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
             self._fail += 1

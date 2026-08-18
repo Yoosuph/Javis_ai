@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import io
+import os
+import signal
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import wave
 from pathlib import Path
 
 import numpy as np
 
+from javis.audio.players import PLAYER_MARK, kill_stray_players
 from javis.auth_xai import resolve_xai_token
 from javis.bootstrap import ensure_piper_voice
 from javis.config import SAMPLE_RATE
@@ -30,6 +34,8 @@ class Speaker:
         self._sample_rate = 22050
         self._stop = False
         self._piper_name = ""
+        self._player: subprocess.Popen | None = None
+        self._player_lock = threading.Lock()
 
     def load(self) -> None:
         self.apply(voice_spec())
@@ -75,11 +81,31 @@ class Speaker:
 
     def interrupt(self) -> None:
         self._stop = True
+        self._kill_player()
+        kill_stray_players()
         if sd is not None:
             try:
                 sd.stop()
             except Exception:
                 pass
+
+    def _kill_player(self) -> None:
+        with self._player_lock:
+            proc = self._player
+            self._player = None
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=0.4)
+        except Exception:
+            pass
 
     def speak(self, text: str) -> None:
         text = (text or "").strip()
@@ -214,7 +240,7 @@ class Speaker:
         hop = max(1, int(rate * 0.08))
         for i in range(0, min(audio.size, hop * 3), hop):
             bus.level(min(1.0, float(np.sqrt(np.mean(np.square(audio[i : i + hop])))) * 3.2), True, source="tts")
-        path = Path(tempfile.mkstemp(prefix="javis-say-", suffix=".wav")[1])
+        path = Path(tempfile.mkstemp(prefix=PLAYER_MARK, suffix=".wav")[1])
         data = (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16)
         with wave.open(str(path), "wb") as wf:
             wf.setnchannels(1)
@@ -240,20 +266,40 @@ class Speaker:
             if self._stop:
                 return
             try:
-                subprocess.run(cmd, check=False, timeout=60)
-                return
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
             except Exception:
                 continue
+            with self._player_lock:
+                self._player = proc
+            while proc.poll() is None:
+                if self._stop:
+                    self._kill_player()
+                    return
+                time.sleep(0.04)
+            with self._player_lock:
+                if self._player is proc:
+                    self._player = None
+            if proc.returncode in {0, None}:
+                return
         if sd is not None:
-            try:
-                import soundfile  # noqa: F401
-            except Exception:
-                pass
             try:
                 with wave.open(str(path), "rb") as wf:
                     rate = wf.getframerate()
                     pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
-                sd.play(pcm, rate, blocking=True)
+                hop = max(1, int(rate * 0.08))
+                for i in range(0, pcm.size, hop):
+                    if self._stop:
+                        try:
+                            sd.stop()
+                        except Exception:
+                            pass
+                        return
+                    sd.play(pcm[i : i + hop], rate, blocking=True)
             except Exception as exc:
                 bus.emit({"type": "log", "message": f"Playback failed: {exc}"})
 

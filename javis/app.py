@@ -62,7 +62,10 @@ async def overlay() -> FileResponse:
 
 @app.get("/panel")
 async def panel() -> FileResponse:
-    return FileResponse(FRONTEND / "panel.html")
+    return FileResponse(
+        FRONTEND / "panel.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/health")
@@ -144,12 +147,20 @@ async def api_card(payload: dict) -> dict:
         _, card = extract_card(".\nCARD: " + json.dumps(payload))
         if card is None and payload.get("type") not in {"text", "none", "joke"}:
             card = payload
+        if card is not None and payload.get("write_ms"):
+            card["write_ms"] = payload.get("write_ms")
     else:
         card = None
     bus.set_status(card=card, card_until=0 if card is None else time.time() + 8)
     if card:
         bus.emit({"type": "card", "card": card})
     return {"ok": True, "card": card}
+
+
+@app.post("/api/hush")
+async def api_hush() -> dict:
+    pipeline.hush()
+    return {"ok": True, "hushed": True}
 
 
 @app.post("/api/summon")
@@ -219,7 +230,7 @@ async def ws_hud(ws: WebSocket) -> None:
             elif kind == "sleep":
                 pipeline.sleep()
             elif kind == "cancel":
-                pipeline.tts.interrupt()
+                pipeline.hush()
                 pipeline.sleep()
             elif kind == "audio":
                 pcm = _decode_pcm(msg.get("pcm"), int(msg.get("sr") or 16_000))
@@ -267,14 +278,18 @@ def main() -> None:
     parser.add_argument("--kiosk", action="store_true", help="Open Chromium fullscreen")
     parser.add_argument("--start", action="store_true", help="Start Javis in the background")
     parser.add_argument("--stop", action="store_true", help="Stop the background Javis service")
+    parser.add_argument("--hush", action="store_true", help="Cut current speech; leave Javis running")
     parser.add_argument("--restart", action="store_true", help="Restart the background service")
     parser.add_argument("--status", action="store_true", help="Show whether Javis is running")
     args = parser.parse_args()
 
+    from javis.service import hush as svc_hush
     from javis.service import start as svc_start
     from javis.service import status as svc_status
     from javis.service import stop as svc_stop
 
+    if args.hush:
+        raise SystemExit(svc_hush())
     if args.stop:
         raise SystemExit(svc_stop())
     if args.status:

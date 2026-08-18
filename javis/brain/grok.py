@@ -15,6 +15,7 @@ def stream_reply(
     model: str,
     api_key: str = "",
     base_url: str = "",
+    temperature: float = 0.65,
 ) -> str:
     token, source = resolve_xai_token(api_key)
     if not token:
@@ -27,6 +28,7 @@ def stream_reply(
             model=model,
             messages=messages,
             on_delta=on_delta,
+            temperature=temperature,
         )
     except Exception as exc:
         if "401" in str(exc) and source == "grok-cli":
@@ -37,6 +39,7 @@ def stream_reply(
                 model=model,
                 messages=messages,
                 on_delta=on_delta,
+                temperature=temperature,
             )
         if model != "grok-4.6" and "model" in str(exc).lower():
             bus.emit({"type": "log", "message": f"{model} unavailable, using grok-4.6"})
@@ -46,6 +49,7 @@ def stream_reply(
                 model="grok-4.6",
                 messages=messages,
                 on_delta=on_delta,
+                temperature=temperature,
             )
         bus.emit({"type": "log", "message": f"Grok failed: {exc}"})
         raise

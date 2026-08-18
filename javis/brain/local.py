@@ -71,8 +71,10 @@ def think(text: str, user_name: str = "sir") -> str:
 
     if re.search(r"\b(help|what can you do)\b", low):
         return (
-            "Say Javis, then ask the time, have me find a file, play music, or open something. "
-            "Sign in with Grok, or add any OpenAI-compatible API in Faculties."
+            "Say Javis, then I can find files, launch apps, manage windows, "
+            "change volume or brightness, screenshot, lock, play music, or report the desk. "
+            "I keep a private memory of what is worth keeping. "
+            "Sign in with Grok and I will decide when the canvas is worth using."
         )
 
     return (

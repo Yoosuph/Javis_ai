@@ -11,7 +11,7 @@ from javis.audio.capture import Mic
 from javis.audio.stt import Transcriber
 from javis.audio.tts import Speaker, chime
 from javis.audio.vad import SpeechGate
-from javis.audio.wake import find_wake, is_sleep
+from javis.audio.wake import find_wake, is_hush, is_sleep
 from javis.brain.router import Brain
 from javis.auth_xai import session_public
 from javis.config import (
@@ -63,6 +63,8 @@ class Pipeline:
         self._ring: list[np.ndarray] = []
         self._ring_n = 0
         self._last_wake_scan = 0.0
+        self._last_barge_scan = 0.0
+        self._cancel = False
         self.ready = False
 
     def start(self) -> None:
@@ -72,15 +74,27 @@ class Pipeline:
 
     def stop(self) -> None:
         self._stop.set()
-        self.tts.interrupt()
+        self.hush()
         self.mic.stop()
+
+    def hush(self) -> None:
+        """Cut speech immediately and listen again. Does not shut the service down."""
+        self._cancel = True
+        self.tts.interrupt()
+        bus.set_status(card=None, card_until=0, message="Stopped. Your move.")
+        now = time.time()
+        self._deaf_until = now + 0.35
+        self._follow_until = now + FOLLOWUP_SECONDS
+        self._last_active = now
+        if self.phase in {Phase.SPEAKING, Phase.THINKING}:
+            self._set_phase(Phase.LISTENING, "Stopped. Your move.")
 
     def set_ptt(self, on: bool) -> None:
         blob = np.zeros(0, dtype=np.float32)
         with self._lock:
             if on and not self._ptt:
                 self._ptt_buf.clear()
-                self.tts.interrupt()
+                self.hush()
                 summon()
                 self._set_phase(Phase.LISTENING, "Listening, sir.")
             if not on and self._ptt:
@@ -116,6 +130,7 @@ class Pipeline:
         )
 
     def sleep(self) -> None:
+        self._cancel = True
         self.tts.interrupt()
         self.brain.reset()
         self._follow_until = 0
@@ -170,6 +185,9 @@ class Pipeline:
                 continue
 
             if self.phase in (Phase.THINKING, Phase.SPEAKING):
+                self._push_ring(block)
+                if speech:
+                    self._maybe_scan_barge()
                 continue
             if time.time() < self._deaf_until:
                 continue
@@ -343,16 +361,56 @@ class Pipeline:
             if owned:
                 self._busy.release()
 
+    def _maybe_scan_barge(self) -> None:
+        now = time.time()
+        if now - self._last_barge_scan < 0.55:
+            return
+        if self._ring_n < int(SAMPLE_RATE * 0.35):
+            return
+        if not self._stt_lock.acquire(blocking=False):
+            return
+        self._last_barge_scan = now
+        snap = self._concat(self._ring)[-int(SAMPLE_RATE * 1.6) :].copy()
+        threading.Thread(target=self._scan_barge, args=(snap,), daemon=True).start()
+
+    def _scan_barge(self, pcm: np.ndarray) -> None:
+        text = ""
+        try:
+            text = self.stt.transcribe(pcm, wake=True)
+        finally:
+            self._stt_lock.release()
+        if not text:
+            return
+        woke, rest = find_wake(text)
+        if not woke and not is_hush(text) and not is_sleep(text):
+            return
+        leftover = rest if woke else text
+        self.hush()
+        bus.emit({"type": "heard", "text": text})
+        if is_sleep(text):
+            self.sleep()
+            return
+        if leftover and not is_hush(leftover):
+            threading.Thread(
+                target=self._handle_text,
+                args=(leftover, True),
+                daemon=True,
+            ).start()
+
     def _handle_text_locked(self, text: str, already_heard: bool = False) -> None:
         if not text:
             return
+        self._cancel = False
         self._asleep = False
         self._last_active = time.time()
         summon()
         if not already_heard:
             bus.emit({"type": "heard", "text": text})
+        if is_hush(text) and not is_sleep(text):
+            self.hush()
+            return
         if is_sleep(text):
-            self.tts.speak("Standing by.")
+            self.hush()
             self.sleep()
             return
 
@@ -366,15 +424,27 @@ class Pipeline:
         answer = self.brain.reply(text, on_delta)
         card = getattr(self.brain, "last_card", None)
         bus.emit({"type": "reply", "text": answer, "done": True})
+        if self._cancel:
+            self._cancel = False
+            self._arm_followup()
+            return
         if card:
+            card = dict(card)
+            spoken = self._speakable(answer)
+            card["write_ms"] = int(max(2800, min(16000, len(spoken) * 75)))
             bus.emit({"type": "card", "card": card})
             bus.set_status(card=card, card_until=0)
         else:
+            spoken = self._speakable(answer)
             bus.set_status(card=None, card_until=0)
         self._set_phase(Phase.SPEAKING, "Speaking.")
-        self.tts.speak(self._speakable(answer))
+        self.tts.speak(spoken)
+        if self._cancel:
+            self._cancel = False
+            self._arm_followup()
+            return
         if card:
-            bus.set_status(card=card, card_until=time.time() + 5.5)
+            bus.set_status(card=card, card_until=time.time() + 6.5)
         self._arm_followup()
 
     def _arm_followup(self) -> None:

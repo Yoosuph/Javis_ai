@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Javis Panel</title>
+<title>Javis Board</title>
 <style>
   html, body {
     margin: 0;
@@ -12,87 +12,75 @@
     height: 100%;
     background: transparent;
     overflow: hidden;
-    font-family: "Segoe UI", "IBM Plex Sans", sans-serif;
-    color: #d9f6ff;
   }
-  #card {
-    display: none;
-    box-sizing: border-box;
-    width: calc(100% - 16px);
-    max-height: calc(100% - 16px);
-    margin: 8px;
-    padding: 18px 18px 16px;
-    overflow: auto;
-    background: linear-gradient(180deg, rgba(6, 16, 26, 0.86), rgba(4, 12, 20, 0.80));
-    border: 1px solid rgba(47, 184, 230, 0.28);
-    border-radius: 18px;
-    box-shadow: 0 0 28px rgba(47, 184, 230, 0.16), inset 0 0 24px rgba(4, 38, 61, 0.35);
-    backdrop-filter: blur(10px);
-  }
-  #card.on { display: block; }
-  .kicker {
-    margin: 0 0 6px;
-    font-family: ui-monospace, "IBM Plex Mono", monospace;
-    font-size: 10px;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: rgba(150, 230, 255, 0.55);
-  }
-  h1 {
-    margin: 0 0 12px;
-    font-size: 18px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-shadow: 0 0 12px rgba(0, 180, 255, 0.35);
-  }
-  .temp {
-    font-size: 42px;
-    font-weight: 500;
-    line-height: 1;
-    color: #eafcff;
-    text-shadow: 0 0 18px rgba(47, 184, 230, 0.55);
-  }
-  .condition { margin: 8px 0 14px; color: #8fd8ee; }
-  .stats { display: grid; gap: 6px; }
-  .stat {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    color: rgba(217, 246, 255, 0.78);
-    border-bottom: 1px solid rgba(47, 184, 230, 0.12);
-    padding: 4px 0;
-  }
-  ol { margin: 0 0 14px; padding-left: 1.2em; }
-  li { margin: 0 0 6px; line-height: 1.4; font-size: 13px; }
-  .answer {
-    margin-top: 8px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: rgba(47, 184, 230, 0.12);
-    box-shadow: 0 0 16px rgba(47, 184, 230, 0.18);
-    color: #eafcff;
-    font-size: 15px;
-  }
-  .code-wrap { position: relative; }
-  pre {
-    margin: 0;
-    padding: 12px 12px 36px;
-    overflow: auto;
-    border-radius: 12px;
-    background: rgba(2, 8, 14, 0.55);
-    color: #c8eef8;
-    font: 12px/1.45 ui-monospace, "IBM Plex Mono", monospace;
-    white-space: pre-wrap;
-  }
-  .kw { color: #7ecbff; }
-  .str { color: #9be7c4; }
-  .cm { color: rgba(150, 230, 255, 0.45); }
-  button.copy {
+  #slate-wrap {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
+    inset: 6px;
+    border-radius: 22px;
+    background: radial-gradient(120% 80% at 8% 50%, rgba(18, 48, 68, 0.50), rgba(4, 10, 16, 0.86));
+    border: 1px solid rgba(47, 184, 230, 0.22);
+    box-shadow: 0 0 36px rgba(47, 184, 230, 0.16);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(-84px) scale(0.14);
+    transform-origin: 0% 50%;
+    transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.38s ease;
+    pointer-events: none;
+  }
+  #slate-wrap.from-left {
+    transform: translateX(84px) scale(0.14);
+    transform-origin: 100% 50%;
+  }
+  #slate-wrap.on {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  #slate-wrap.out {
+    opacity: 0;
+    transform: translateX(-48px) scale(0.32);
+  }
+  #slate-wrap.from-left.out {
+    transform: translateX(48px) scale(0.32);
+  }
+  #beam {
+    position: absolute;
+    left: -28px;
+    top: 28%;
+    width: 42px;
+    height: 44%;
+    background: linear-gradient(90deg, rgba(47,184,230,0), rgba(47,184,230,0.55), rgba(47,184,230,0));
+    filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    pointer-events: none;
+  }
+  #slate-wrap.from-left #beam {
+    left: auto;
+    right: -28px;
+  }
+  #slate-wrap.on #beam { opacity: 0.85; }
+  #edge {
+    position: absolute;
+    left: 0;
+    top: 18%;
+    bottom: 18%;
+    width: 3px;
+    background: linear-gradient(180deg, transparent, #7ecbff, transparent);
+    opacity: 0;
+    filter: blur(0.4px);
+    transition: opacity 0.5s ease;
+  }
+  #slate-wrap.from-left #edge { left: auto; right: 0; }
+  #slate-wrap.on #edge { opacity: 0.75; }
+  #slate { display: block; width: 100%; height: 100%; }
+  #copy {
+    display: none;
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
     border: 1px solid rgba(47, 184, 230, 0.35);
-    background: rgba(4, 20, 30, 0.7);
+    background: rgba(4, 20, 30, 0.75);
     color: #a9ecff;
     font: 10px ui-monospace, monospace;
     letter-spacing: 0.12em;
@@ -101,136 +89,736 @@
     border-radius: 999px;
     cursor: pointer;
   }
-  ul { margin: 0; padding-left: 1.1em; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td {
-    text-align: left;
-    padding: 6px 4px;
-    border-bottom: 1px solid rgba(47, 184, 230, 0.14);
-  }
-  th { color: rgba(150, 230, 255, 0.7); font-weight: 500; }
-  .body { margin: 0; line-height: 1.5; font-size: 14px; }
+  #copy.on { display: block; }
 </style>
 </head>
 <body>
-<div id="card"></div>
+<div id="slate-wrap">
+  <div id="beam"></div>
+  <div id="edge"></div>
+  <canvas id="slate"></canvas>
+  <button id="copy" type="button">Copy</button>
+</div>
 <script>
 (function () {
-  const root = document.getElementById("card");
+  const wrap = document.getElementById("slate-wrap");
+  const canvas = document.getElementById("slate");
+  const copyBtn = document.getElementById("copy");
+  const ctx = canvas.getContext("2d");
+  const PAL = ["#2fb8e6", "#7ecbff", "#9be7c4", "#c4b5ff", "#eafcff", "#8fd8ee", "#5a3fd6"];
+  const HOLE = "rgba(6, 14, 22, 0.96)";
   let last = "";
+  let lines = [];
+  let progress = 0;
+  let copyText = "";
+  let raf = 0;
+  let t0 = 0;
+  let writeMs = 4000;
+  let totalChars = 0;
 
-  function esc(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function fit() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || wrap.clientWidth;
+    const h = canvas.clientHeight || wrap.clientHeight;
+    canvas.width = Math.max(1, Math.floor(w * dpr));
+    canvas.height = Math.max(1, Math.floor(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint();
   }
+  window.addEventListener("resize", fit);
 
-  function highlight(code) {
-    let s = esc(code);
-    s = s.replace(/(#.*$|\/\/.*$)/gm, '<span class="cm">$1</span>');
-    s = s.replace(/(&quot;[^&]*&quot;|'[^']*')/g, '<span class="str">$1</span>');
-    s = s.replace(
-      /\b(def|return|class|if|else|elif|for|while|import|from|as|in|and|or|not|True|False|None|function|const|let|var)\b/g,
-      '<span class="kw">$1</span>'
-    );
-    return s;
-  }
-
-  function weather(d, title) {
-    return (
-      '<p class="kicker">Weather</p><h1>' + esc(title || "Local") + "</h1>" +
-      '<div class="temp">' + esc(d.temp || "—") + "</div>" +
-      '<div class="condition">' + esc(d.condition || "") + "</div>" +
-      '<div class="stats">' +
-      (d.feelsLike ? '<div class="stat"><span>Feels like</span><span>' + esc(d.feelsLike) + "</span></div>" : "") +
-      (d.humidity ? '<div class="stat"><span>Humidity</span><span>' + esc(d.humidity) + "</span></div>" : "") +
-      (d.wind ? '<div class="stat"><span>Wind</span><span>' + esc(d.wind) + "</span></div>" : "") +
-      "</div>"
-    );
-  }
-
-  function math(d, title) {
-    const steps = (d.steps || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
-    return (
-      '<p class="kicker">Solution</p><h1>' + esc(title || "Result") + "</h1>" +
-      (steps ? "<ol>" + steps + "</ol>" : "") +
-      (d.answer ? '<div class="answer">' + esc(d.answer) + "</div>" : "")
-    );
-  }
-
-  function code(d, title) {
-    return (
-      '<p class="kicker">' + esc((d.language || "code").toUpperCase()) + "</p>" +
-      "<h1>" + esc(title || "Snippet") + "</h1>" +
-      '<div class="code-wrap"><pre>' + highlight(d.code || "") +
-      '</pre><button class="copy" type="button">Copy</button></div>'
-    );
-  }
-
-  function list(d, title) {
-    const items = (d.items || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
-    return '<p class="kicker">List</p><h1>' + esc(title || "Notes") + "</h1><ul>" + items + "</ul>";
-  }
-
-  function table(d, title) {
-    const heads = (d.headers || []).map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("");
-    const rows = (d.rows || []).map(function (row) {
-      return "<tr>" + (row || []).map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr>";
-    }).join("");
-    return (
-      '<p class="kicker">Compare</p><h1>' + esc(title || "Table") + "</h1>" +
-      "<table>" + (heads ? "<thead><tr>" + heads + "</tr></thead>" : "") +
-      "<tbody>" + rows + "</tbody></table>"
-    );
-  }
-
-  function fallback(d, title) {
-    return (
-      '<p class="kicker">Note</p><h1>' + esc(title || "Javis") + "</h1>" +
-      '<p class="body">' + esc(d.body || d.text || "") + "</p>"
-    );
-  }
-
-  function render(payload) {
-    const type = (payload && payload.type) || "text";
-    const data = (payload && payload.data) || {};
+  function toStrokes(payload) {
+    const type = (payload && payload.type) || "board";
+    const d = (payload && payload.data) || {};
     const title = (payload && payload.title) || "";
-    if (type === "weather") return weather(data, title);
-    if (type === "math") return math(data, title);
-    if (type === "code") return code(data, title);
-    if (type === "list") return list(data, title);
-    if (type === "table") return table(data, title);
-    return fallback(data, title);
+    const out = [];
+    if (type === "chart") {
+      if (title) out.push({ k: "h", s: title });
+      out.push({
+        k: "chart",
+        chart: d.chart || "bar",
+        labels: d.labels || [],
+        values: d.values || [],
+        series: d.series,
+      });
+      return out;
+    }
+    if (type === "board" && Array.isArray(d.strokes)) {
+      return d.strokes.map(function (st) {
+        if (typeof st === "string") return { k: "p", s: st };
+        return st;
+      });
+    }
+    if (title) out.push({ k: "h", s: title });
+    if (type === "weather") {
+      out.push({ k: "eq", s: d.temp || "" });
+      if (d.condition) out.push({ k: "p", s: d.condition });
+      const bits = [];
+      if (d.feelsLike) bits.push("feels " + d.feelsLike);
+      if (d.humidity) bits.push("humidity " + d.humidity);
+      if (d.wind) bits.push("wind " + d.wind);
+      if (bits.length) out.push({ k: "ul", s: bits });
+    } else if (type === "math") {
+      (d.steps || []).forEach(function (s) { out.push({ k: "p", s: s }); });
+      if (d.answer) out.push({ k: "box", s: d.answer });
+    } else if (type === "code") {
+      out.push({ k: "code", s: d.code || "" });
+    } else if (type === "list") {
+      out.push({ k: "ul", s: d.items || [] });
+    } else if (type === "table") {
+      out.push({ k: "table", headers: d.headers || [], rows: d.rows || [] });
+    } else if (d.body || d.text) {
+      out.push({ k: "p", s: d.body || d.text });
+    }
+    return out.filter(function (st) {
+      if (st.k === "chart") return (st.values && st.values.length) || st.series;
+      if (st.k === "table") return (st.rows && st.rows.length) || (st.headers && st.headers.length);
+      if (st.k === "gauge") return true;
+      if (st.k === "flow") return Array.isArray(st.s) ? st.s.length : String(st.s || "").trim();
+      if (Array.isArray(st.s)) return st.s.length;
+      return String(st.s || "").trim();
+    });
+  }
+
+  function explode(strokes) {
+    const out = [];
+    strokes.forEach(function (st) {
+      const kind = st.k || st.kind || "p";
+      if (kind === "chart" || kind === "table" || kind === "gauge" || kind === "flow") {
+        out.push(st);
+        return;
+      }
+      if (kind === "ul" && Array.isArray(st.s)) {
+        st.s.forEach(function (item) { out.push({ k: "ul", s: "•  " + item }); });
+        return;
+      }
+      const text = String(st.s != null ? st.s : st.text || "");
+      if (kind === "code") {
+        text.split("\n").forEach(function (line) { out.push({ k: "code", s: line }); });
+        return;
+      }
+      out.push({ k: kind, s: text });
+    });
+    return out;
+  }
+
+  function styleOf(kind) {
+    if (kind === "h") return { size: 23, font: "500 23px 'Segoe UI', sans-serif", color: "#eafcff", gap: 36, glow: 14 };
+    if (kind === "eq") return { size: 20, font: "500 20px 'Segoe UI', sans-serif", color: "#9be7ff", gap: 32, glow: 12 };
+    if (kind === "code") return { size: 14, font: "400 14px ui-monospace, monospace", color: "#c8eef8", gap: 22, glow: 4 };
+    if (kind === "box") return { size: 18, font: "500 18px 'Segoe UI', sans-serif", color: "#eafcff", gap: 38, glow: 16 };
+    if (kind === "ul") return { size: 16, font: "400 16px 'Segoe UI', sans-serif", color: "#d4f3ff", gap: 28, glow: 7 };
+    return { size: 16, font: "400 16px 'Segoe UI', sans-serif", color: "#d9f6ff", gap: 28, glow: 8 };
+  }
+
+  function ease(t) {
+    return 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+  }
+
+  function wrapLine(text, font, maxW) {
+    ctx.font = font;
+    const words = String(text).split(/\s+/);
+    const rows = [];
+    let cur = "";
+    words.forEach(function (word) {
+      const next = cur ? cur + " " + word : word;
+      if (cur && ctx.measureText(next).width > maxW) {
+        rows.push(cur);
+        cur = word;
+      } else cur = next;
+    });
+    if (cur) rows.push(cur);
+    return rows.length ? rows : [""];
+  }
+
+  function nums(arr) {
+    return (arr || []).map(function (v) { return Number(v) || 0; });
+  }
+
+  function seriesOf(spec) {
+    if (Array.isArray(spec.series) && spec.series.length) {
+      return spec.series.map(function (s, i) {
+        return { name: (s && s.name) || ("S" + (i + 1)), values: nums(s && s.values) };
+      });
+    }
+    return [{ name: "", values: nums(spec.values) }];
+  }
+
+  function maxOf(series) {
+    let m = 1;
+    series.forEach(function (s) {
+      s.values.forEach(function (v) { if (v > m) m = v; });
+    });
+    return m;
+  }
+
+  function rr(x, y, w, h, r) {
+    if (ctx.roundRect) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+    }
+  }
+
+  function axis(x, y, w, h) {
+    ctx.strokeStyle = "rgba(47,184,230,0.22)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x + w, y + h);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(47,184,230,0.08)";
+    for (let i = 1; i <= 3; i++) {
+      const gy = y + (h * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + w, gy);
+      ctx.stroke();
+    }
+  }
+
+  function legend(x, y, series) {
+    const named = series.filter(function (s) { return s.name; });
+    if (!named.length) return 0;
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    let lx = x;
+    named.forEach(function (s, i) {
+      ctx.fillStyle = PAL[i % PAL.length];
+      ctx.fillRect(lx, y - 8, 8, 8);
+      ctx.fillStyle = "rgba(200,236,248,0.8)";
+      ctx.fillText(s.name, lx + 12, y);
+      lx += ctx.measureText(s.name).width + 28;
+    });
+    return 16;
+  }
+
+  function drawChart(box, spec, t) {
+    const labels = spec.labels || [];
+    const series = seriesOf(spec);
+    const kind = String(spec.chart || "bar");
+    let x = box.x, y = box.y, w = box.w, h = box.h;
+    const values = series[0] ? series[0].values : [];
+    if (!values.length && !series.some(function (s) { return s.values.length; })) return;
+    ctx.save();
+    y += legend(x, y + 10, series);
+    h = box.h - (y - box.y);
+
+    if (kind === "pie" || kind === "donut") {
+      const cx = x + w * 0.36, cy = y + h * 0.5, r = Math.min(w, h) * 0.34;
+      const sum = values.reduce(function (a, b) { return a + Math.abs(b); }, 0) || 1;
+      let a0 = -Math.PI / 2;
+      values.forEach(function (v, i) {
+        const full = (Math.abs(v) / sum) * Math.PI * 2;
+        const span = full * t;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.fillStyle = PAL[i % PAL.length];
+        ctx.globalAlpha = 0.88;
+        ctx.arc(cx, cy, r, a0, a0 + span);
+        ctx.closePath();
+        ctx.fill();
+        a0 += full;
+      });
+      if (kind === "donut") {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = HOLE;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.54, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = "12px 'Segoe UI', sans-serif";
+      values.forEach(function (v, i) {
+        if (i > 8) return;
+        ctx.fillStyle = PAL[i % PAL.length];
+        ctx.fillRect(x + w * 0.66, y + 14 + i * 20, 8, 8);
+        ctx.fillStyle = "rgba(210,240,250,0.9)";
+        ctx.fillText((labels[i] || "#" + (i + 1)) + "  " + v, x + w * 0.66 + 14, y + 22 + i * 20);
+      });
+      ctx.restore();
+      return;
+    }
+
+    if (kind === "radar") {
+      const n = Math.max(values.length, 3);
+      const cx = x + w * 0.42, cy = y + h * 0.5, r = Math.min(w, h) * 0.34;
+      const max = maxOf(series);
+      ctx.strokeStyle = "rgba(47,184,230,0.2)";
+      for (let ring = 1; ring <= 3; ring++) {
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const a = -Math.PI / 2 + (i % n) / n * Math.PI * 2;
+          const px = cx + Math.cos(a) * r * (ring / 3);
+          const py = cy + Math.sin(a) * r * (ring / 3);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.font = "11px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "rgba(180,230,245,0.75)";
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + i / n * Math.PI * 2;
+        ctx.fillText(String(labels[i] || "").slice(0, 10), cx + Math.cos(a) * (r + 14) - 12, cy + Math.sin(a) * (r + 14));
+      }
+      series.forEach(function (s, si) {
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + i / n * Math.PI * 2;
+          const rr0 = ((s.values[i] || 0) / max) * r * t;
+          const px = cx + Math.cos(a) * rr0;
+          const py = cy + Math.sin(a) * rr0;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = PAL[si % PAL.length];
+        ctx.globalAlpha = 0.22;
+        ctx.fill();
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = PAL[si % PAL.length];
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+      ctx.restore();
+      return;
+    }
+
+    axis(x, y, w, h - 18);
+    const plotH = h - 18;
+    const max = maxOf(series);
+    const n = Math.max.apply(null, series.map(function (s) { return s.values.length; }).concat([1]));
+    const gap = 10;
+
+    if (kind === "hbar") {
+      const vals = series[0].values;
+      const bh = Math.max(8, (plotH - gap * (vals.length + 1)) / vals.length);
+      vals.forEach(function (v, i) {
+        const bw = (v / max) * (w - 8) * t;
+        const by = y + gap + i * (bh + gap);
+        const g = ctx.createLinearGradient(x, by, x + bw, by);
+        g.addColorStop(0, "rgba(47,184,230,0.15)");
+        g.addColorStop(1, PAL[i % PAL.length]);
+        ctx.fillStyle = g;
+        rr(x + 1, by, Math.max(2, bw), bh, 5);
+        ctx.fill();
+        ctx.fillStyle = "rgba(200,236,248,0.75)";
+        ctx.font = "11px 'Segoe UI', sans-serif";
+        ctx.fillText(String(labels[i] || "").slice(0, 14), x + 8, by + bh * 0.7);
+      });
+      ctx.restore();
+      return;
+    }
+
+    if (kind === "scatter") {
+      const pts = (spec.values || []).map(function (v, i) {
+        if (Array.isArray(v)) return { x: Number(v[0]) || 0, y: Number(v[1]) || 0 };
+        return { x: i, y: Number(v) || 0 };
+      });
+      let maxX = 1, maxY = 1;
+      pts.forEach(function (p) {
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      });
+      const shown = Math.floor(pts.length * t);
+      pts.slice(0, shown).forEach(function (p, i) {
+        const px = x + 8 + (p.x / maxX) * (w - 16);
+        const py = y + plotH - (p.y / maxY) * (plotH - 8);
+        ctx.fillStyle = PAL[i % PAL.length];
+        ctx.shadowColor = "rgba(47,184,230,0.7)";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+      ctx.restore();
+      return;
+    }
+
+    const group = Math.max(8, (w - gap * (n + 1)) / n);
+    if (kind === "line" || kind === "area") {
+      series.forEach(function (s, si) {
+        ctx.beginPath();
+        s.values.forEach(function (v, i) {
+          const px = x + gap + group * i + group * 0.5;
+          const py = y + plotH - (v / max) * (plotH - 16) * t;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = PAL[si % PAL.length];
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "rgba(47,184,230,0.65)";
+        ctx.shadowBlur = 8;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        if (kind === "area" && s.values.length) {
+          const lastX = x + gap + group * (s.values.length - 1) + group * 0.5;
+          const firstX = x + gap + group * 0.5;
+          ctx.lineTo(lastX, y + plotH);
+          ctx.lineTo(firstX, y + plotH);
+          ctx.closePath();
+          ctx.globalAlpha = 0.18;
+          ctx.fillStyle = PAL[si % PAL.length];
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        s.values.forEach(function (v, i) {
+          const px = x + gap + group * i + group * 0.5;
+          const py = y + plotH - (v / max) * (plotH - 16) * t;
+          ctx.fillStyle = "#eafcff";
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+    } else {
+      const inner = series.length > 1 ? group / series.length - 2 : group;
+      series.forEach(function (s, si) {
+        s.values.forEach(function (v, i) {
+          const bh = (v / max) * (plotH - 12) * t;
+          const bx = x + gap + i * (group + (series.length > 1 ? 0 : gap)) + (series.length > 1 ? si * (inner + 2) : 0);
+          const by = y + plotH - bh;
+          const g = ctx.createLinearGradient(bx, by, bx, y + plotH);
+          g.addColorStop(0, PAL[si % PAL.length]);
+          g.addColorStop(1, "rgba(47,184,230,0.15)");
+          ctx.fillStyle = g;
+          rr(bx, by, Math.max(6, inner), Math.max(2, bh), 5);
+          ctx.fill();
+        });
+      });
+    }
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "rgba(180,230,245,0.7)";
+    const step = n > 10 ? 2 : 1;
+    for (let i = 0; i < n; i += step) {
+      const lx = x + gap + i * (group + (series.length > 1 ? 0 : gap));
+      ctx.fillText(String(labels[i] || "").slice(0, 8), lx, y + plotH + 14);
+    }
+    ctx.restore();
+  }
+
+  function drawGauge(box, spec, t) {
+    const v = Math.max(0, Math.min(100, Number(spec.s != null ? spec.s : spec.value) || 0));
+    const label = spec.label || "";
+    const cx = box.x + box.w * 0.5;
+    const cy = box.y + box.h * 0.62;
+    const r = Math.min(box.w, box.h) * 0.38;
+    const a0 = Math.PI * 0.75;
+    const a1 = Math.PI * 2.25;
+    ctx.save();
+    ctx.strokeStyle = "rgba(47,184,230,0.18)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, a0, a1);
+    ctx.stroke();
+    ctx.strokeStyle = "#2fb8e6";
+    ctx.shadowColor = "rgba(47,184,230,0.7)";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, a0, a0 + (a1 - a0) * (v / 100) * t);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#eafcff";
+    ctx.font = "500 28px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(Math.round(v * t)), cx, cy + 4);
+    if (label) {
+      ctx.font = "12px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "rgba(180,230,245,0.75)";
+      ctx.fillText(label, cx, cy + 24);
+    }
+    ctx.textAlign = "left";
+    ctx.restore();
+  }
+
+  function drawFlow(box, spec, t) {
+    let items = spec.s;
+    if (!Array.isArray(items)) items = String(items || "").split(">");
+    items = items.map(function (s) { return String(s).trim(); }).filter(Boolean);
+    if (!items.length) return;
+    const n = items.length;
+    const gap = 22;
+    const bw = Math.min(128, (box.w - gap * (n - 1)) / n);
+    const bh = 34;
+    const y = box.y + 10;
+    ctx.save();
+    ctx.font = "13px 'Segoe UI', sans-serif";
+    items.forEach(function (item, i) {
+      const appear = Math.max(0, Math.min(1, t * n - i));
+      if (appear <= 0) return;
+      const x = box.x + i * (bw + gap);
+      ctx.globalAlpha = appear;
+      ctx.fillStyle = "rgba(47,184,230,0.12)";
+      rr(x, y, bw, bh, 10);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(47,184,230,0.4)";
+      ctx.stroke();
+      ctx.fillStyle = "#eafcff";
+      const tw = ctx.measureText(item).width;
+      ctx.fillText(item, x + Math.max(8, (bw - tw) / 2), y + 22);
+      if (i < n - 1 && appear > 0.6) {
+        ctx.strokeStyle = "rgba(126,203,255,0.7)";
+        ctx.beginPath();
+        ctx.moveTo(x + bw + 4, y + bh / 2);
+        ctx.lineTo(x + bw + gap - 6, y + bh / 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + bw + gap - 10, y + bh / 2 - 4);
+        ctx.lineTo(x + bw + gap - 6, y + bh / 2);
+        ctx.lineTo(x + bw + gap - 10, y + bh / 2 + 4);
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  function drawTable(box, spec, t) {
+    const headers = spec.headers || [];
+    const rows = spec.rows || [];
+    const cols = Math.max(headers.length, 1, rows.reduce(function (m, r) { return Math.max(m, (r || []).length); }, 0));
+    const rh = 26;
+    const cw = box.w / cols;
+    const all = (headers.length ? 1 : 0) + rows.length;
+    const shown = Math.max(0, Math.floor(all * t));
+    ctx.save();
+    ctx.font = "12px 'Segoe UI', sans-serif";
+    if (headers.length && shown > 0) {
+      ctx.fillStyle = "rgba(47,184,230,0.10)";
+      ctx.fillRect(box.x, box.y, box.w, rh);
+      ctx.fillStyle = "#9be7ff";
+      headers.forEach(function (h, i) {
+        ctx.fillText(String(h), box.x + 8 + i * cw, box.y + 17);
+      });
+      ctx.strokeStyle = "rgba(47,184,230,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(box.x, box.y + rh);
+      ctx.lineTo(box.x + box.w, box.y + rh);
+      ctx.stroke();
+    }
+    const start = headers.length ? 1 : 0;
+    rows.forEach(function (row, ri) {
+      if (ri + start >= shown) return;
+      const y = box.y + (ri + start) * rh;
+      ctx.fillStyle = ri % 2 ? "rgba(47,184,230,0.04)" : "transparent";
+      ctx.fillRect(box.x, y, box.w, rh);
+      ctx.fillStyle = "#d4f3ff";
+      (row || []).forEach(function (cell, i) {
+        ctx.fillText(String(cell), box.x + 8 + i * cw, y + 17);
+      });
+    });
+    ctx.restore();
+  }
+
+  function figureH(line) {
+    if (line.k === "chart") return 208;
+    if (line.k === "gauge") return 132;
+    if (line.k === "flow") return 62;
+    if (line.k === "table") return 28 + 26 * ((line.rows || []).length + (line.headers && line.headers.length ? 1 : 0));
+    return 0;
+  }
+
+  function figureWeight(line) {
+    if (line.k === "chart") return 56;
+    if (line.k === "gauge") return 36;
+    if (line.k === "flow") return 28;
+    if (line.k === "table") return 12 + 8 * ((line.rows || []).length + 1);
+    return 0;
+  }
+
+  function requestSize(w, h) {
+    const need = Math.round(w) + "," + Math.round(h);
+    window.__javisNeed = need;
+    document.title = "javis-size:" + need;
+  }
+
+  function paint() {
+    const w = canvas.clientWidth || 480;
+    const h = canvas.clientHeight || 420;
+    ctx.clearRect(0, 0, w, h);
+    const wash = ctx.createRadialGradient(0, h * 0.5, 10, w * 0.45, h * 0.45, w);
+    wash.addColorStop(0, "rgba(47,184,230,0.08)");
+    wash.addColorStop(1, "rgba(47,184,230,0)");
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, w, h);
+
+    const maxW = w - 56;
+    let y = 42;
+    let written = 0;
+    let pen = null;
+    let reserved = 56;
+    let chartN = 0;
+    lines.forEach(function (line) {
+      if (line.k === "chart") chartN += 1;
+      else reserved += figureH(line) || (styleOf(line.k).gap + 6);
+    });
+    const chartH = chartN
+      ? Math.max(176, Math.min(320, (h - reserved) / chartN))
+      : 208;
+
+    lines.forEach(function (line, li) {
+      const fig = line.k === "chart" ? chartH : figureH(line);
+      if (fig) {
+        const weight = figureWeight(line);
+        const remain = progress - written;
+        written += weight;
+        const t = Math.max(0, Math.min(1, remain / weight));
+        if (t <= 0) return;
+        if (li > 0) y += 8;
+        const box = { x: 28, y: y, w: maxW, h: Math.max(48, fig - 18) };
+        if (line.k === "chart") drawChart(box, line, t);
+        else if (line.k === "gauge") drawGauge(box, line, t);
+        else if (line.k === "flow") drawFlow(box, line, t);
+        else if (line.k === "table") drawTable(box, line, t);
+        y += fig;
+        pen = { x: 28 + maxW * t, y: y - fig * 0.4 };
+        return;
+      }
+      const st = styleOf(line.k);
+      const rows = wrapLine(line.s, st.font, maxW);
+      if (li > 0) y += line.k === "box" || line.k === "h" ? 10 : 4;
+      rows.forEach(function (row) {
+        const full = row.length;
+        const remain = progress - written;
+        const take = Math.max(0, Math.min(full, remain));
+        written += full + 1;
+        if (take <= 0) return;
+        const shownText = row.slice(0, Math.floor(take));
+        const frac = take - Math.floor(take);
+        ctx.font = st.font;
+        const tw = ctx.measureText(shownText).width;
+        if (line.k === "box") {
+          const bw = ctx.measureText(row).width + 28;
+          ctx.fillStyle = "rgba(47,184,230,0.10)";
+          rr(22, y - st.size + 2, bw, st.size + 16, 10);
+          ctx.fill();
+        }
+        ctx.fillStyle = st.color;
+        ctx.shadowColor = "rgba(47,184,230,0.55)";
+        ctx.shadowBlur = st.glow;
+        ctx.globalAlpha = 0.75 + 0.25 * Math.min(1, take);
+        ctx.fillText(shownText, line.k === "box" ? 36 : 28, y);
+        if (frac > 0 && Math.floor(take) < full) {
+          const ch = row.charAt(Math.floor(take));
+          ctx.globalAlpha = 0.12 + frac * 0.88;
+          ctx.fillText(ch, (line.k === "box" ? 36 : 28) + tw, y);
+        }
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+        pen = {
+          x: (line.k === "box" ? 36 : 28) + tw,
+          y: y - st.size * 0.35,
+        };
+        y += st.gap;
+      });
+    });
+
+    if (pen && progress < totalChars) {
+      const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 180);
+      ctx.fillStyle = "rgba(234,252,255," + pulse + ")";
+      ctx.shadowColor = "rgba(120,220,255,0.95)";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(pen.x + 3, pen.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  function tick(now) {
+    if (!t0) t0 = now;
+    const p = ease((now - t0) / writeMs);
+    progress = p * totalChars;
+    paint();
+    if (p < 1) raf = requestAnimationFrame(tick);
+  }
+
+  function measureNeed(payload) {
+    const strokes = toStrokes(payload || {});
+    let h = 90;
+    let w = 380;
+    strokes.forEach(function (st) {
+      const k = st.k || "p";
+      if (k === "chart") { h += 250; w = Math.max(w, 540); }
+      else if (k === "gauge") { h += 140; w = Math.max(w, 420); }
+      else if (k === "flow") { h += 70; w = Math.max(w, 480); }
+      else if (k === "table") {
+        h += 36 + 26 * ((st.rows || []).length + 1);
+        w = Math.max(w, 80 * Math.max(2, (st.headers || []).length));
+      }
+      else if (k === "code") h += 22 * String(st.s || "").split("\n").length;
+      else if (k === "ul" && Array.isArray(st.s)) h += 28 * st.s.length;
+      else h += 34;
+    });
+    if ((payload && payload.type) === "code") w = Math.max(w, 520);
+    if ((payload && payload.type) === "list") w = Math.min(w, 440);
+    return { w: Math.min(760, w), h: Math.min(820, Math.max(230, h)) };
   }
 
   function showCard(payload) {
     const key = JSON.stringify(payload || {});
-    if (key === last && root.classList.contains("on")) return;
+    if (key === last && wrap.classList.contains("on")) return;
     last = key;
-    root.innerHTML = render(payload);
-    root.classList.add("on");
-    const btn = root.querySelector("button.copy");
-    if (btn) {
-      btn.onclick = function () {
-        const text = ((payload.data || {}).code) || "";
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text);
-        }
-        btn.textContent = "Copied";
-        setTimeout(function () { btn.textContent = "Copy"; }, 1200);
-      };
-    }
+    const need = measureNeed(payload || {});
+    requestSize(need.w + 24, need.h + 24);
+    const strokes = toStrokes(payload || {});
+    lines = explode(strokes);
+    progress = 0;
+    totalChars = lines.reduce(function (n, ln) {
+      const wgt = figureWeight(ln);
+      if (wgt) return n + wgt;
+      return n + String(ln.s || "").length + 1;
+    }, 0);
+    t0 = 0;
+    writeMs = Math.max(1800, Number((payload && payload.write_ms) || 4000));
+    copyText = "";
+    if ((payload && payload.type) === "code") copyText = ((payload.data || {}).code) || "";
+    wrap.classList.remove("out", "on");
+    void wrap.offsetWidth;
+    wrap.classList.add("on");
+    copyBtn.classList.toggle("on", Boolean(copyText));
+    requestAnimationFrame(function () {
+      fit();
+      raf = requestAnimationFrame(tick);
+    });
+    setTimeout(fit, 90);
+    setTimeout(fit, 320);
   }
 
   function hideCard() {
     last = "";
-    root.classList.remove("on");
-    root.innerHTML = "";
+    lines = [];
+    progress = 0;
+    cancelAnimationFrame(raf);
+    wrap.classList.add("out");
+    wrap.classList.remove("on");
+    copyBtn.classList.remove("on");
+    setTimeout(function () {
+      if (!wrap.classList.contains("on")) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }, 400);
   }
 
-  window.Jarvis = { showCard: showCard, hideCard: hideCard, setState: function () {}, speak: function () {} };
+  function setOrigin(side) {
+    wrap.classList.toggle("from-left", side === "left");
+  }
+
+  copyBtn.onclick = function () {
+    if (copyText && navigator.clipboard) navigator.clipboard.writeText(copyText);
+    copyBtn.textContent = "Copied";
+    setTimeout(function () { copyBtn.textContent = "Copy"; }, 1200);
+  };
+
+  window.Jarvis = {
+    showCard: showCard,
+    hideCard: hideCard,
+    writeBoard: showCard,
+    setOrigin: setOrigin,
+    setState: function () {},
+    speak: function () {},
+  };
 })();
 </script>
 </body>

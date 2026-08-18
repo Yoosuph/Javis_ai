@@ -72,16 +72,49 @@ def status() -> int:
     return 1
 
 
+def hush() -> int:
+    """Cut current speech. Leaves the service running if it is up."""
+    url = f"http://{HOST}:{PORT}/api/hush"
+    try:
+        req = urllib.request.Request(url, method="POST", data=b"")
+        with urllib.request.urlopen(req, timeout=1.2) as resp:
+            resp.read()
+        print("javis: hushed")
+        return 0
+    except (urllib.error.URLError, TimeoutError, OSError):
+        pass
+    from javis.audio.players import kill_stray_players
+
+    n = kill_stray_players()
+    print("javis: cut leftover speech" if n else "javis: nothing speaking")
+    return 0
+
+
 def stop() -> int:
     pid = running_pid()
     if pid:
-        os.kill(pid, signal.SIGTERM)
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError, OSError):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
         for _ in range(20):
             if not _pid_alive(pid):
                 break
             time.sleep(0.1)
         if _pid_alive(pid):
-            os.kill(pid, signal.SIGKILL)
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError, OSError):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+    from javis.audio.players import kill_stray_players
+
+    kill_stray_players()
     if ORB_PID.is_file():
         try:
             opid = int(ORB_PID.read_text().strip())

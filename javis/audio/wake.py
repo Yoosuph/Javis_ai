@@ -16,6 +16,12 @@ SLEEP_RE = re.compile(
     r"\b(that(?:'s| is) all|go to sleep|standby|stand by|goodbye|good night|dismissed)\b",
     re.IGNORECASE,
 )
+HUSH_RE = re.compile(
+    r"\b(stop talking|that's enough|that is enough|be quiet|shut up|"
+    r"hush(?: now)?|be silent|quiet(?:en)? down)\b"
+    r"|^\s*(stop|quiet|enough|silence)\s*[.!]?\s*$",
+    re.IGNORECASE,
+)
 COMPACT_HINTS = (
     "javis",
     "jarvis",
@@ -55,3 +61,24 @@ def find_wake(text: str) -> tuple[bool, str]:
 
 def is_sleep(text: str) -> bool:
     return bool(text and SLEEP_RE.search(text))
+
+
+def is_hush(text: str) -> bool:
+    return bool(text and HUSH_RE.search(text))
+
+
+_HEARD_FIXES = (
+    (re.compile(r"\bon the border\b", re.I), "on the board"),
+    (re.compile(r"\bon the boat\b", re.I), "on the board"),
+    (re.compile(r"\bholographic border\b", re.I), "holographic board"),
+    (re.compile(r"\bmember of what's\b", re.I), "remember"),
+    (re.compile(r"\bmember what's\b", re.I), "remember"),
+    (re.compile(r"\bfire it again\b", re.I), "show it again"),
+)
+
+
+def repair_heard(text: str) -> str:
+    out = text or ""
+    for rx, repl in _HEARD_FIXES:
+        out = rx.sub(repl, out)
+    return out

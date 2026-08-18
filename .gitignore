@@ -17,3 +17,6 @@ frontend/.DS_Store
 hud.png
 hud-*.png
 data/settings.json
+data/memory.json
+data/session.json
+data/last_visual.json
