@@ -120,6 +120,7 @@ class Pipeline:
         self.brain.reset()
         self._follow_until = 0
         self._asleep = True
+        bus.set_status(card=None, card_until=0)
         self._set_phase(Phase.STANDBY, "Sleeping. Say Javis.")
         dismiss()
 
@@ -325,6 +326,7 @@ class Pipeline:
         line = random.choice(ACKS)
         self._set_phase(Phase.SPEAKING, line)
         bus.emit({"type": "reply", "text": line, "done": True})
+        bus.set_status(card=None, card_until=0)
         self.tts.speak(line)
         self._arm_followup()
 
@@ -362,9 +364,17 @@ class Pipeline:
             bus.emit({"type": "reply", "text": "".join(acc), "done": False})
 
         answer = self.brain.reply(text, on_delta)
+        card = getattr(self.brain, "last_card", None)
         bus.emit({"type": "reply", "text": answer, "done": True})
+        if card:
+            bus.emit({"type": "card", "card": card})
+            bus.set_status(card=card, card_until=0)
+        else:
+            bus.set_status(card=None, card_until=0)
         self._set_phase(Phase.SPEAKING, "Speaking.")
         self.tts.speak(self._speakable(answer))
+        if card:
+            bus.set_status(card=card, card_until=time.time() + 5.5)
         self._arm_followup()
 
     def _arm_followup(self) -> None:

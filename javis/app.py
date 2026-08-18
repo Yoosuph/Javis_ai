@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import threading
+import time
 from contextlib import asynccontextmanager
 
 import numpy as np
@@ -59,6 +60,11 @@ async def overlay() -> FileResponse:
     return FileResponse(FRONTEND / "overlay.html")
 
 
+@app.get("/panel")
+async def panel() -> FileResponse:
+    return FileResponse(FRONTEND / "panel.html")
+
+
 @app.get("/api/health")
 async def health() -> dict:
     return {"ok": True, **bus.snapshot()}
@@ -73,6 +79,8 @@ async def pulse() -> dict:
         "rms": float(snap.get("rms") or 0),
         "speech": bool(snap.get("speech")),
         "source": snap.get("level_source") or "mic",
+        "card": snap.get("card"),
+        "card_until": float(snap.get("card_until") or 0),
     }
 
 
@@ -126,6 +134,22 @@ async def pause_mic() -> dict:
     # PipeWire can share the digital mic. Never drop Javis's ear
     # or the wake word dies the moment Talk PTT fires.
     return {"ok": True, "mic": pipeline.mic.ok, "shared": True}
+
+
+@app.post("/api/card")
+async def api_card(payload: dict) -> dict:
+    from javis.card import extract_card
+
+    if payload.get("type"):
+        _, card = extract_card(".\nCARD: " + json.dumps(payload))
+        if card is None and payload.get("type") not in {"text", "none", "joke"}:
+            card = payload
+    else:
+        card = None
+    bus.set_status(card=card, card_until=0 if card is None else time.time() + 8)
+    if card:
+        bus.emit({"type": "card", "card": card})
+    return {"ok": True, "card": card}
 
 
 @app.post("/api/summon")

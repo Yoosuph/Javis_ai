@@ -8,6 +8,7 @@ import math
 import os
 import random
 import signal
+import time
 import subprocess
 import sys
 import urllib.error
@@ -19,13 +20,20 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GtkLayerShell", "0.1")
+try:
+    gi.require_version("WebKit2", "4.1")
+except ValueError:
+    gi.require_version("WebKit2", "4.0")
 
-from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell, WebKit2
 
 SIZE = 520
+PANEL_W = 400
+PANEL_H = 460
 CX = SIZE / 2
 CY = SIZE / 2
 NS = "javis-orb"
+PANEL_NS = "javis-panel"
 RING_N = 110
 CYAN = (0x2F / 255.0, 0xB8 / 255.0, 0xE6 / 255.0)
 VIOLET = (0x5A / 255.0, 0x3F / 255.0, 0xD6 / 255.0)
@@ -56,6 +64,9 @@ def _apply_layer_rules() -> None:
         f"no_anim on, match:namespace {NS}",
         f"blur off, match:namespace {NS}",
         f"ignore_alpha 0.05, match:namespace {NS}",
+        f"no_anim on, match:namespace {PANEL_NS}",
+        f"blur off, match:namespace {PANEL_NS}",
+        f"ignore_alpha 0.05, match:namespace {PANEL_NS}",
     ):
         try:
             subprocess.run(["hyprctl", "keyword", "layerrule", rule], check=False, timeout=2)
@@ -265,6 +276,91 @@ class OrbView(Gtk.DrawingArea):
         return False
 
 
+class InfoPanel(Gtk.Window):
+    def __init__(self, url: str) -> None:
+        super().__init__()
+        self._ready = False
+        self._visible = False
+        self._shown = None
+        self.set_title("Javis Panel")
+        self.set_app_paintable(True)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_accept_focus(False)
+        self.set_focus_on_map(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_default_size(PANEL_W, PANEL_H)
+        self.set_size_request(PANEL_W, PANEL_H)
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+        css = Gtk.CssProvider()
+        css.load_from_data(b"window, * { background-color: transparent; }")
+        Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_namespace(self, PANEL_NS)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        GtkLayerShell.set_exclusive_zone(self, 0)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.LEFT, True)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+        view = WebKit2.WebView()
+        view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
+        settings = view.get_settings()
+        settings.set_enable_developer_extras(False)
+        view.connect("load-changed", self._loaded)
+        view.load_uri(url)
+        self.view = view
+        self.add(view)
+        self.connect("draw", self._clear)
+
+    def _clear(self, _w, cr) -> bool:
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        return False
+
+    def _loaded(self, _view, event) -> None:
+        if event == WebKit2.LoadEvent.FINISHED:
+            self._ready = True
+
+    def _place(self) -> None:
+        mon = _focused_monitor()
+        if not mon:
+            return
+        mw, mh = int(mon.get("width") or 1920), int(mon.get("height") or 1080)
+        orb_left = max(0, (mw - SIZE) // 2)
+        left = orb_left + SIZE + 18
+        if left + PANEL_W > mw - 16:
+            left = max(16, orb_left - PANEL_W - 18)
+        top = max(0, (mh - PANEL_H) // 2)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, left)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, top)
+
+    def show_card(self, card: dict) -> None:
+        key = json.dumps(card, sort_keys=True)
+        self._place()
+        if not self._visible:
+            self.show_all()
+            self._visible = True
+        if self._ready and key != self._shown:
+            payload = json.dumps(card)
+            self.view.run_javascript(f"Jarvis.showCard({payload})", None, None, None)
+            self._shown = key
+
+    def hide_card(self) -> None:
+        if self._ready and self._shown is not None:
+            self.view.run_javascript("Jarvis.hideCard()", None, None, None)
+        self._shown = None
+        if self._visible or self.get_realized():
+            self.hide()
+        self._visible = False
+
+
 class OrbHost(Gtk.Window):
     def __init__(self, health: str, start_shown: bool) -> None:
         super().__init__()
@@ -302,6 +398,8 @@ class OrbHost(Gtk.Window):
 
         self.orb = OrbView()
         self.add(self.orb)
+        panel_url = self._health.rsplit("/", 1)[0].replace("/api", "") + "/panel"
+        self.panel = InfoPanel(panel_url)
 
         self.connect("draw", self._clear)
         self.connect("realize", self._pass_through)
@@ -369,6 +467,15 @@ class OrbHost(Gtk.Window):
                 bool(data.get("speech")),
                 str(data.get("source") or "mic"),
             )
+            card = data.get("card")
+            until = float(data.get("card_until") or 0)
+            keep = bool(card) and (
+                state in {"thinking", "speaking"} or (until > 0 and time.time() < until)
+            )
+            if keep and isinstance(card, dict):
+                self.panel.show_card(card)
+            else:
+                self.panel.hide_card()
             return state in {"listening", "thinking", "speaking"}
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
             self._fail += 1

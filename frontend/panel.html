@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Javis Panel</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Segoe UI", "IBM Plex Sans", sans-serif;
+    color: #d9f6ff;
+  }
+  #card {
+    display: none;
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+    margin: 8px;
+    padding: 18px 18px 16px;
+    overflow: auto;
+    background: linear-gradient(180deg, rgba(6, 16, 26, 0.86), rgba(4, 12, 20, 0.80));
+    border: 1px solid rgba(47, 184, 230, 0.28);
+    border-radius: 18px;
+    box-shadow: 0 0 28px rgba(47, 184, 230, 0.16), inset 0 0 24px rgba(4, 38, 61, 0.35);
+    backdrop-filter: blur(10px);
+  }
+  #card.on { display: block; }
+  .kicker {
+    margin: 0 0 6px;
+    font-family: ui-monospace, "IBM Plex Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(150, 230, 255, 0.55);
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 12px rgba(0, 180, 255, 0.35);
+  }
+  .temp {
+    font-size: 42px;
+    font-weight: 500;
+    line-height: 1;
+    color: #eafcff;
+    text-shadow: 0 0 18px rgba(47, 184, 230, 0.55);
+  }
+  .condition { margin: 8px 0 14px; color: #8fd8ee; }
+  .stats { display: grid; gap: 6px; }
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: rgba(217, 246, 255, 0.78);
+    border-bottom: 1px solid rgba(47, 184, 230, 0.12);
+    padding: 4px 0;
+  }
+  ol { margin: 0 0 14px; padding-left: 1.2em; }
+  li { margin: 0 0 6px; line-height: 1.4; font-size: 13px; }
+  .answer {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(47, 184, 230, 0.12);
+    box-shadow: 0 0 16px rgba(47, 184, 230, 0.18);
+    color: #eafcff;
+    font-size: 15px;
+  }
+  .code-wrap { position: relative; }
+  pre {
+    margin: 0;
+    padding: 12px 12px 36px;
+    overflow: auto;
+    border-radius: 12px;
+    background: rgba(2, 8, 14, 0.55);
+    color: #c8eef8;
+    font: 12px/1.45 ui-monospace, "IBM Plex Mono", monospace;
+    white-space: pre-wrap;
+  }
+  .kw { color: #7ecbff; }
+  .str { color: #9be7c4; }
+  .cm { color: rgba(150, 230, 255, 0.45); }
+  button.copy {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    border: 1px solid rgba(47, 184, 230, 0.35);
+    background: rgba(4, 20, 30, 0.7);
+    color: #a9ecff;
+    font: 10px ui-monospace, monospace;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  ul { margin: 0; padding-left: 1.1em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 6px 4px;
+    border-bottom: 1px solid rgba(47, 184, 230, 0.14);
+  }
+  th { color: rgba(150, 230, 255, 0.7); font-weight: 500; }
+  .body { margin: 0; line-height: 1.5; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="card"></div>
+<script>
+(function () {
+  const root = document.getElementById("card");
+  let last = "";
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function highlight(code) {
+    let s = esc(code);
+    s = s.replace(/(#.*$|\/\/.*$)/gm, '<span class="cm">$1</span>');
+    s = s.replace(/(&quot;[^&]*&quot;|'[^']*')/g, '<span class="str">$1</span>');
+    s = s.replace(
+      /\b(def|return|class|if|else|elif|for|while|import|from|as|in|and|or|not|True|False|None|function|const|let|var)\b/g,
+      '<span class="kw">$1</span>'
+    );
+    return s;
+  }
+
+  function weather(d, title) {
+    return (
+      '<p class="kicker">Weather</p><h1>' + esc(title || "Local") + "</h1>" +
+      '<div class="temp">' + esc(d.temp || "—") + "</div>" +
+      '<div class="condition">' + esc(d.condition || "") + "</div>" +
+      '<div class="stats">' +
+      (d.feelsLike ? '<div class="stat"><span>Feels like</span><span>' + esc(d.feelsLike) + "</span></div>" : "") +
+      (d.humidity ? '<div class="stat"><span>Humidity</span><span>' + esc(d.humidity) + "</span></div>" : "") +
+      (d.wind ? '<div class="stat"><span>Wind</span><span>' + esc(d.wind) + "</span></div>" : "") +
+      "</div>"
+    );
+  }
+
+  function math(d, title) {
+    const steps = (d.steps || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
+    return (
+      '<p class="kicker">Solution</p><h1>' + esc(title || "Result") + "</h1>" +
+      (steps ? "<ol>" + steps + "</ol>" : "") +
+      (d.answer ? '<div class="answer">' + esc(d.answer) + "</div>" : "")
+    );
+  }
+
+  function code(d, title) {
+    return (
+      '<p class="kicker">' + esc((d.language || "code").toUpperCase()) + "</p>" +
+      "<h1>" + esc(title || "Snippet") + "</h1>" +
+      '<div class="code-wrap"><pre>' + highlight(d.code || "") +
+      '</pre><button class="copy" type="button">Copy</button></div>'
+    );
+  }
+
+  function list(d, title) {
+    const items = (d.items || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
+    return '<p class="kicker">List</p><h1>' + esc(title || "Notes") + "</h1><ul>" + items + "</ul>";
+  }
+
+  function table(d, title) {
+    const heads = (d.headers || []).map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("");
+    const rows = (d.rows || []).map(function (row) {
+      return "<tr>" + (row || []).map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr>";
+    }).join("");
+    return (
+      '<p class="kicker">Compare</p><h1>' + esc(title || "Table") + "</h1>" +
+      "<table>" + (heads ? "<thead><tr>" + heads + "</tr></thead>" : "") +
+      "<tbody>" + rows + "</tbody></table>"
+    );
+  }
+
+  function fallback(d, title) {
+    return (
+      '<p class="kicker">Note</p><h1>' + esc(title || "Javis") + "</h1>" +
+      '<p class="body">' + esc(d.body || d.text || "") + "</p>"
+    );
+  }
+
+  function render(payload) {
+    const type = (payload && payload.type) || "text";
+    const data = (payload && payload.data) || {};
+    const title = (payload && payload.title) || "";
+    if (type === "weather") return weather(data, title);
+    if (type === "math") return math(data, title);
+    if (type === "code") return code(data, title);
+    if (type === "list") return list(data, title);
+    if (type === "table") return table(data, title);
+    return fallback(data, title);
+  }
+
+  function showCard(payload) {
+    const key = JSON.stringify(payload || {});
+    if (key === last && root.classList.contains("on")) return;
+    last = key;
+    root.innerHTML = render(payload);
+    root.classList.add("on");
+    const btn = root.querySelector("button.copy");
+    if (btn) {
+      btn.onclick = function () {
+        const text = ((payload.data || {}).code) || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text);
+        }
+        btn.textContent = "Copied";
+        setTimeout(function () { btn.textContent = "Copy"; }, 1200);
+      };
+    }
+  }
+
+  function hideCard() {
+    last = "";
+    root.classList.remove("on");
+    root.innerHTML = "";
+  }
+
+  window.Jarvis = { showCard: showCard, hideCard: hideCard, setState: function () {}, speak: function () {} };
+})();
+</script>
+</body>
+</html>

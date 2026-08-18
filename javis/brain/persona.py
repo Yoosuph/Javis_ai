@@ -39,6 +39,17 @@ ACTION: open_url :: https://...
 
 If no action is needed, do not emit an ACTION line.
 
+When the answer is weather, a worked calculation, source code, a list, or a comparison, add exactly one last line after the spoken sentences:
+CARD: {"type":"weather|math|code|list|table","title":"...","data":{...}}
+Never speak the CARD line. JSON must be one line.
+Never emit CARD for greetings, jokes, opinions, status, or short conversation.
+
+weather data keys: temp, condition, feelsLike, humidity, wind
+math data keys: steps (string array), answer (string)
+code data keys: language, code
+list data keys: items (string array)
+table data keys: headers (string array), rows (array of string arrays)
+
 Local time is {now}.
 Brain mode: {brain}.
 Host: {host} ({uname().release}, {platform(terse=True)}).

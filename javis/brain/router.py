@@ -5,6 +5,7 @@ from collections.abc import Callable
 from javis.brain import grok, local
 from javis.brain.compat import stream_openai
 from javis.brain.persona import address, system_prompt
+from javis.card import extract_card
 from javis.events import bus
 from javis.settings import active_provider, brain_mode, provider_ready
 from javis.tools.runtime import apply_action_line, maybe_act
@@ -14,15 +15,18 @@ class Brain:
     def __init__(self) -> None:
         self.history: list[dict[str, str]] = []
         self.mode = brain_mode()
+        self.last_card: dict | None = None
 
     def reset(self) -> None:
         self.history.clear()
+        self.last_card = None
 
     def reply(self, user_text: str, on_delta: Callable[[str], None] | None = None) -> str:
         user_text = (user_text or "").strip()
         if not user_text:
             return f"I didn't catch that, {address()}."
 
+        self.last_card = None
         acted = maybe_act(user_text)
         if acted is not None:
             if on_delta:
@@ -34,6 +38,8 @@ class Brain:
         self.mode = brain_mode()
         if not provider_ready(prov):
             text = local.think(user_text, address())
+            text, card = extract_card(text)
+            self.last_card = card
             if on_delta:
                 on_delta(text)
             self._remember(user_text, text)
@@ -69,6 +75,8 @@ class Brain:
         except Exception as exc:
             bus.emit({"type": "log", "message": f"Cloud brain failed, local fallback: {exc}"})
             text = local.think(user_text, address())
+            text, card = extract_card(text)
+            self.last_card = card
             if on_delta and not acc:
                 on_delta(text)
         text = (text or "").strip() or f"I lost the thread for a moment, {address()}."
@@ -77,6 +85,8 @@ class Brain:
             text = acted.spoken
             if on_delta:
                 on_delta(text)
+        text, card = extract_card(text)
+        self.last_card = card
         self._remember(user_text, text)
         return text
 

@@ -31,6 +31,8 @@ class EventBus:
             "rms": 0.0,
             "speech": False,
             "level_source": "mic",
+            "card": None,
+            "card_until": 0,
         }
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
