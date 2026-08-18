@@ -77,42 +77,6 @@
 (function () {
   const canvas = document.getElementById('orb');
   const ctx = canvas.getContext('2d');
-  (function (ctx) {
-    const stroke = ctx.stroke.bind(ctx);
-    const fill = ctx.fill.bind(ctx);
-    ctx.stroke = function () {
-      const blur = ctx.shadowBlur;
-      if (blur > 0) {
-        ctx.save();
-        const color = ctx.shadowColor;
-        const lw = ctx.lineWidth;
-        const a = ctx.globalAlpha;
-        ctx.shadowBlur = 0;
-        ctx.shadowColor = 'rgba(0,0,0,0)';
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = Math.min(1, a * 0.4);
-        ctx.lineWidth = lw + blur * 0.9;
-        stroke();
-        ctx.restore();
-      }
-      return stroke();
-    };
-    ctx.fill = function () {
-      const blur = ctx.shadowBlur;
-      if (blur > 0) {
-        ctx.save();
-        const color = ctx.shadowColor;
-        const a = ctx.globalAlpha;
-        ctx.shadowBlur = 0;
-        ctx.shadowColor = 'rgba(0,0,0,0)';
-        ctx.fillStyle = color;
-        ctx.globalAlpha = Math.min(1, a * 0.35);
-        fill();
-        ctx.restore();
-      }
-      return fill();
-    };
-  })(ctx);
   const statusEl = document.getElementById('status');
   const captionEl = document.getElementById('caption');
 

@@ -28,6 +28,9 @@ class EventBus:
             "heard": "",
             "reply": "",
             "summoned": False,
+            "rms": 0.0,
+            "speech": False,
+            "level_source": "mic",
         }
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -57,10 +60,14 @@ class EventBus:
         if now - self._last_level < 0.04:
             return
         self._last_level = now
+        value = round(float(rms), 4)
+        self.status["rms"] = value
+        self.status["speech"] = bool(speech)
+        self.status["level_source"] = source
         self.emit(
             {
                 "type": "level",
-                "rms": round(float(rms), 4),
+                "rms": value,
                 "speech": speech,
                 "source": source,
             }

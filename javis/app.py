@@ -64,6 +64,18 @@ async def health() -> dict:
     return {"ok": True, **bus.snapshot()}
 
 
+@app.get("/api/pulse")
+async def pulse() -> dict:
+    snap = bus.snapshot()
+    return {
+        "ok": True,
+        "state": snap.get("state"),
+        "rms": float(snap.get("rms") or 0),
+        "speech": bool(snap.get("speech")),
+        "source": snap.get("level_source") or "mic",
+    }
+
+
 @app.get("/api/settings")
 async def get_settings() -> dict:
     return public_view()
@@ -224,12 +236,30 @@ def main() -> None:
 
     import uvicorn
 
-    parser = argparse.ArgumentParser(description="Javis — holographic voice aide")
+    parser = argparse.ArgumentParser(prog="javis", description="Javis — holographic voice aide")
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--kiosk", action="store_true", help="Open Chromium fullscreen")
+    parser.add_argument("--start", action="store_true", help="Start Javis in the background")
+    parser.add_argument("--stop", action="store_true", help="Stop the background Javis service")
+    parser.add_argument("--restart", action="store_true", help="Restart the background service")
+    parser.add_argument("--status", action="store_true", help="Show whether Javis is running")
     args = parser.parse_args()
+
+    from javis.service import start as svc_start
+    from javis.service import status as svc_status
+    from javis.service import stop as svc_stop
+
+    if args.stop:
+        raise SystemExit(svc_stop())
+    if args.status:
+        raise SystemExit(svc_status())
+    if args.restart:
+        svc_stop()
+        raise SystemExit(svc_start(args.host, args.port))
+    if args.start:
+        raise SystemExit(svc_start(args.host, args.port))
 
     url = f"http://{args.host}:{args.port}/"
     if not args.no_browser:
